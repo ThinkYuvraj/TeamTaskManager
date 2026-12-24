@@ -5,7 +5,7 @@ import { apiFetch, getErrorMessage } from '../frontend-api';
 type ProjectRole = 'admin' | 'member';
 type TaskStatus = 'pending' | 'in_progress' | 'completed';
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
-type DashboardView = 'tasks' | 'status' | 'overdue' | 'teams';
+type DashboardView = 'board' | 'tasks' | 'status' | 'overdue' | 'teams';
 type TaskStatusFilter = 'all' | TaskStatus;
 
 type UserOption = {
@@ -102,9 +102,15 @@ export default function Dashboard() {
   const [recentActivity, setRecentActivity] = useState<DashboardPayload['recentActivity']>([]);
   const [teamProgress, setTeamProgress] = useState<DashboardPayload['teamProgress']>([]);
   const [selectedProjectId, setSelectedProjectId] = useState('');
-  const [activeView, setActiveView] = useState<DashboardView>('tasks');
+  const [activeView, setActiveView] = useState<DashboardView>('board');
   const [taskSearch, setTaskSearch] = useState('');
   const [taskStatusFilter, setTaskStatusFilter] = useState<TaskStatusFilter>('all');
+  const [priorityFilter, setPriorityFilter] = useState<'all'|TaskPriority>('all');
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [mineOnly, setMineOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<'due'|'priority'|'updated'>('due');
+  const [openTask, setOpenTask] = useState<Task|null>(null);
+  const [dragId, setDragId] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -131,17 +137,18 @@ export default function Dashboard() {
   const projectCompletedTasks = projectTasks.filter((task) => task.status === 'completed').length;
   const projectPendingTasks = projectTasks.filter((task) => task.status === 'pending').length;
   const projectInProgressTasks = projectTasks.filter((task) => task.status === 'in_progress').length;
-  const projectOverdueTasks = projectPendingTasks;
+  const isOverdue = (t: Task) => t.status !== 'completed' && !!t.dueDate && new Date(t.dueDate) < new Date(new Date().toDateString());
+  const projectOverdueTasks = projectTasks.filter(isOverdue).length;
   const projectCompletion = percent(projectCompletedTasks, projectTasks.length);
-  const overdueTasks = projectTasks.filter((task) => task.status === 'pending');
+  const overdueTasks = projectTasks.filter(isOverdue);
   const visibleTasks = projectTasks.filter((task) => {
     const q = taskSearch.trim().toLowerCase();
     const matchesSearch = !q || [task.title, task.description, task.assigneeName, task.assigneeEmail, task.projectName]
       .filter(Boolean)
       .some((value) => value!.toLowerCase().includes(q));
     const matchesStatus = taskStatusFilter === 'all' || task.status === taskStatusFilter;
-    return matchesSearch && matchesStatus;
-  });
+    return matchesSearch && matchesStatus && (priorityFilter==='all'||task.priority===priorityFilter) && (assigneeFilter==='all'||task.assigneeId===assigneeFilter) && (!mineOnly||task.assigneeId===user?.id);
+  }).sort((a,b)=> sortBy==='priority' ? ({urgent:0,high:1,medium:2,low:3}[a.priority]-{urgent:0,high:1,medium:2,low:3}[b.priority]) : sortBy==='updated' ? String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')) : String(a.dueDate??'9999').localeCompare(String(b.dueDate??'9999')));
   const selectedProgress = teamProgress.find((item) => item.projectId === selectedProjectId);
 
   const renderEditableTask = (task: Task) => {
@@ -171,7 +178,7 @@ export default function Dashboard() {
               return 'Task status updated';
             })}
           >
-            <option value="pending">Overdue</option>
+            <option value="pending">To Do</option>
             <option value="in_progress">In Progress</option>
             <option value="completed">Completed</option>
           </select>
@@ -305,7 +312,8 @@ export default function Dashboard() {
 
       <nav className="gh-dashboard-nav" aria-label="Dashboard navigation and summary">
         <div className="gh-nav-tabs">
-          <button className={activeView === 'tasks' ? 'gh-nav-active' : ''} onClick={() => setActiveView('tasks')} type="button">Tasks</button>
+          <button className={activeView === 'board' ? 'gh-nav-active' : ''} onClick={() => setActiveView('board')} type="button">Board</button>
+          <button className={activeView === 'tasks' ? 'gh-nav-active' : ''} onClick={() => setActiveView('tasks')} type="button">Backlog</button>
           <button className={activeView === 'status' ? 'gh-nav-active' : ''} onClick={() => setActiveView('status')} type="button">Progress</button>
           <button className={activeView === 'overdue' ? 'gh-nav-active' : ''} onClick={() => setActiveView('overdue')} type="button">Overdue</button>
           <button className={activeView === 'teams' ? 'gh-nav-active' : ''} onClick={() => setActiveView('teams')} type="button">Team</button>
@@ -383,7 +391,7 @@ export default function Dashboard() {
             </div>
           </section>
 
-          {selectedProject && canManageSelectedProject && activeView === 'tasks' ? (
+          {selectedProject && canManageSelectedProject && (activeView === 'tasks'||activeView==='board') ? (
             <section className="gh-panel">
               <div className="gh-panel-head">
                 <h2>New task</h2>
@@ -399,7 +407,7 @@ export default function Dashboard() {
                   <option value="urgent">Urgent</option>
                 </select>
                 <select value={taskForm.status} onChange={(e) => setTaskForm((f) => ({ ...f, status: e.target.value as TaskStatus }))}>
-                  <option value="pending">Overdue</option>
+                  <option value="pending">To Do</option>
                   <option value="in_progress">In Progress</option>
                   <option value="completed">Completed</option>
                 </select>
@@ -487,6 +495,26 @@ export default function Dashboard() {
             </section>
           ) : null}
 
+
+          {activeView === 'board' ? (
+            <section className="gh-panel">
+              <div className="gh-panel-head gh-tabs"><h2>Board</h2><div><span>Drag cards to change status · click to open</span></div></div>
+              <div className="gh-task-toolbar"><input value={taskSearch} onChange={(e)=>setTaskSearch(e.target.value)} placeholder="Search board" /><button className="gh-btn" type="button" onClick={()=>setMineOnly(v=>!v)}>{mineOnly?'✓ My tasks':'My tasks'}</button></div>
+              <div className="kb-board">
+                {([['pending','To Do'],['in_progress','In Progress'],['completed','Done']] as [TaskStatus,string][]).map(([status,title])=>(
+                  <div key={status} className="kb-col" onDragOver={(e)=>e.preventDefault()} onDrop={()=>{ if(dragId) runAction(async()=>{ await apiFetch(`/api/tasks/${dragId}`,{method:'PATCH',body:JSON.stringify({status})}); return `Moved to ${title}`; }); }}>
+                    <div className="kb-col-head">{title}<span>{visibleTasks.filter(t=>t.status===status).length}</span></div>
+                    {visibleTasks.filter(t=>t.status===status).map(task=>(
+                      <button key={task.id} type="button" className="kb-card" draggable onDragStart={()=>setDragId(task.id)} onClick={()=>setOpenTask(task)}>
+                        <strong>{task.title}</strong><p>{task.description||'No description'}</p>
+                        <div className="kb-meta"><span className={`gh-label gh-label-${task.priority}`}>{label(task.priority)}</span>
+                        {task.dueDate?<span className={isOverdue(task)?'kb-overdue':''}>Due {new Date(task.dueDate).toLocaleDateString()}</span>:null}
+                        <span className="kb-avatar" title={task.assigneeName??'Unassigned'}>{initials(task.assigneeName)}</span></div>
+                      </button>))}
+                  </div>))}
+              </div>
+            </section>
+          ) : null}
           {activeView === 'tasks' ? (
             <section className="gh-panel">
               <div className="gh-panel-head gh-tabs">
@@ -504,10 +532,14 @@ export default function Dashboard() {
                 />
                 <select value={taskStatusFilter} onChange={(e) => setTaskStatusFilter(e.target.value as TaskStatusFilter)}>
                   <option value="all">All statuses</option>
-                  <option value="pending">Overdue</option>
+                  <option value="pending">To Do</option>
                   <option value="in_progress">In progress</option>
                   <option value="completed">Completed</option>
                 </select>
+                <select value={priorityFilter} onChange={(e)=>setPriorityFilter(e.target.value as 'all'|TaskPriority)}><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+                <select value={assigneeFilter} onChange={(e)=>setAssigneeFilter(e.target.value)}><option value="all">All assignees</option>{selectedMembers.map(m=><option key={m.userId} value={m.userId}>{m.name??m.email}</option>)}</select>
+                <select value={sortBy} onChange={(e)=>setSortBy(e.target.value as 'due'|'priority'|'updated')}><option value="due">Sort: due date</option><option value="priority">Sort: priority</option><option value="updated">Sort: recently updated</option></select>
+                <button className="gh-btn" type="button" onClick={()=>setMineOnly(v=>!v)}>{mineOnly?'✓ My tasks':'My tasks'}</button>
                 <span>{visibleTasks.length} of {projectTasks.length}</span>
               </div>
               <div className="gh-issue-list">
@@ -545,7 +577,7 @@ export default function Dashboard() {
 
                 <div className="gh-status-bars" aria-label="Task status breakdown">
                   <div>
-                    <span>Overdue</span>
+                    <span>To Do</span>
                     <i><em className="gh-bar-pending" style={{ width: `${percent(projectPendingTasks, projectTasks.length)}%` }} /></i>
                     <b>{projectPendingTasks}</b>
                   </div>
@@ -721,6 +753,24 @@ export default function Dashboard() {
 
         </aside>
       </div>
+
+      {openTask ? (
+        <div className="kb-overlay" onClick={()=>setOpenTask(null)}>
+          <div className="kb-drawer" onClick={(e)=>e.stopPropagation()}>
+            <h2>Task details</h2>
+            <label>Title</label><input value={openTask.title} onChange={(e)=>setOpenTask({...openTask,title:e.target.value})} />
+            <label>Description</label><textarea rows={5} value={openTask.description??''} onChange={(e)=>setOpenTask({...openTask,description:e.target.value})} />
+            <label>Status</label><select value={openTask.status} onChange={(e)=>setOpenTask({...openTask,status:e.target.value as TaskStatus})}><option value="pending">To Do</option><option value="in_progress">In Progress</option><option value="completed">Done</option></select>
+            <label>Priority</label><select value={openTask.priority} onChange={(e)=>setOpenTask({...openTask,priority:e.target.value as TaskPriority})}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+            <label>Assignee</label><select value={openTask.assigneeId??''} onChange={(e)=>setOpenTask({...openTask,assigneeId:e.target.value||undefined})}><option value="">Unassigned</option>{selectedMembers.map(m=><option key={m.userId} value={m.userId}>{m.name??m.email}</option>)}</select>
+            <label>Due date</label><input type="date" value={toDateInput(openTask.dueDate)} onChange={(e)=>setOpenTask({...openTask,dueDate:e.target.value||undefined})} />
+            <div className="kb-drawer-actions">
+              <button className="gh-btn gh-btn-primary" disabled={busy||openTask.title.trim().length<2} type="button" onClick={()=>runAction(async()=>{ await apiFetch(`/api/tasks/${openTask.id}`,{method:'PATCH',body:JSON.stringify({title:openTask.title,description:openTask.description,status:openTask.status,priority:openTask.priority,assigneeId:openTask.assigneeId||null,dueDate:openTask.dueDate?toIsoDate(toDateInput(openTask.dueDate)):null})}); setOpenTask(null); return 'Task updated'; })}>Save changes</button>
+              <button className="gh-btn" type="button" onClick={()=>setOpenTask(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }

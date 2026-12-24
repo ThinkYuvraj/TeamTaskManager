@@ -2275,3 +2275,33 @@
     overflow-x: auto;
   }
 }
+
+/* === White & Blue upgrade (PulzGryd-inspired clean SaaS) === */
+.ttm-nav{background:rgba(255,255,255,.92);border-bottom:1px solid #dbe7ff;box-shadow:0 4px 24px rgba(11,95,255,.06)}
+.ttm-nav-title{color:#0a1f44}.ttm-nav-logo{background:linear-gradient(135deg,#2f7bff,#0b5fff);border-color:#0b5fff;color:#fff;border-radius:10px}
+.ttm-nav .ttm-nav-role{background:#e3edff;border-color:#c3d7ff;color:#073a99}
+.ttm-nav-btn{background:#fff;border-color:#c3d7ff;color:#0b5fff}.ttm-nav-btn:hover{border-color:#0b5fff;background:#eef4ff;box-shadow:none}
+.gh-panel,.ttm-card{background:#fff;border:1px solid #dbe7ff;border-radius:16px;box-shadow:0 8px 30px rgba(11,95,255,.06)}
+.gh-btn-primary,.ttm-btn-primary{background:linear-gradient(180deg,#2f7bff,#0b5fff)!important;border-color:#0a4fd6!important;color:#fff!important}
+.gh-project-link.gh-active{background:#e3edff;border-color:#9dbfff;color:#073a99}
+.gh-nav-tabs button.gh-nav-active{background:#0b5fff;color:#fff;border-color:#0b5fff}
+input,select,textarea{border-radius:10px!important} input:focus,select:focus,textarea:focus{outline:2px solid rgba(11,95,255,.35);border-color:#0b5fff!important}
+/* Kanban board */
+.kb-board{display:grid;grid-template-columns:repeat(3,minmax(240px,1fr));gap:16px;align-items:start;overflow-x:auto;padding-bottom:8px}
+.kb-col{background:#eef4ff;border:1px solid #dbe7ff;border-radius:16px;padding:12px;min-height:220px}
+.kb-col-head{display:flex;justify-content:space-between;align-items:center;font-weight:850;color:#0a1f44;margin:2px 4px 12px;text-transform:uppercase;font-size:12px;letter-spacing:.06em}
+.kb-col-head span{background:#fff;border:1px solid #c3d7ff;color:#0b5fff;border-radius:999px;padding:2px 9px}
+.kb-card{background:#fff;border:1px solid #dbe7ff;border-radius:14px;padding:14px;margin-bottom:10px;cursor:grab;box-shadow:0 4px 16px rgba(11,95,255,.06);text-align:left;width:100%}
+.kb-card:hover{border-color:#9dbfff;transform:translateY(-1px)} .kb-card strong{color:#0a1f44;display:block;margin-bottom:6px}
+.kb-card p{color:#5b6b82;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kb-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:12px;color:#5b6b82}
+.kb-avatar{width:26px;height:26px;border-radius:50%;background:#0b5fff;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:850;margin-left:auto}
+.kb-overdue{color:#b42318;font-weight:800}
+.kb-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.kb-toolbar>*{flex:1 1 150px}
+/* Task drawer */
+.kb-overlay{position:fixed;inset:0;background:rgba(10,31,68,.45);z-index:100;display:flex;justify-content:flex-end}
+.kb-drawer{background:#fff;width:min(480px,100%);height:100%;overflow:auto;padding:24px;box-shadow:-16px 0 48px rgba(10,31,68,.2)}
+.kb-drawer h2{color:#0a1f44;margin-bottom:16px}.kb-drawer label{display:block;font-size:12px;font-weight:800;color:#35507a;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.05em}
+.kb-drawer input,.kb-drawer select,.kb-drawer textarea{width:100%;padding:11px 12px;border:1px solid #c3d7ff;background:#fbfdff}
+.kb-drawer-actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+@media(max-width:760px){.kb-board{grid-template-columns:repeat(3,minmax(78vw,1fr))}}
