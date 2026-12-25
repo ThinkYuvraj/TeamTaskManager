@@ -3,9 +3,13 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 
 import { connectDb } from './lib/db.js';
+import { seedSuperAdmin } from './lib/seedSuperAdmin.js';
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import taskRoutes from './routes/tasks.js';
+import organizationRoutes from './routes/organizations.js';
+import groupRoutes from './routes/groups.js';
+import ticketRoutes from './routes/tickets.js';
 
 
 dotenv.config();
@@ -57,6 +61,9 @@ app.get('/', (_req, res) => {
       auth: '/api/auth',
       projects: '/api/projects',
       tasks: '/api/tasks',
+      organizations: '/api/organizations',
+      groups: '/api/groups',
+      tickets: '/api/tickets',
     },
   });
 });
@@ -74,6 +81,9 @@ app.use((req, res, next) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/organizations', organizationRoutes);
+app.use('/api/groups', groupRoutes);
+app.use('/api/tickets', ticketRoutes);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   // eslint-disable-next-line no-console
@@ -85,8 +95,14 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 const port = Number(process.env.PORT ?? 5000);
 
 connectDb()
-  .then(() => {
+  .then(async () => {
     dbReady = true;
+    try {
+      await seedSuperAdmin();
+    } catch (seedErr) {
+      // eslint-disable-next-line no-console
+      console.error('Super Admin seed error:', seedErr);
+    }
     app.listen(port, '0.0.0.0', () => {
       // eslint-disable-next-line no-console
       console.log(`API listening on port ${port}`);

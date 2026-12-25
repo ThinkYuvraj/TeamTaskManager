@@ -35,7 +35,7 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
     typeof payload !== 'object' ||
     typeof payload.sub !== 'string' ||
     typeof payload.email !== 'string' ||
-    (payload.role !== 'admin' && payload.role !== 'member')
+    (payload.role !== 'super_admin' && payload.role !== 'admin' && payload.role !== 'employee')
   ) {
     throw new Error('Invalid token payload');
   }

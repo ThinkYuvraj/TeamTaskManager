@@ -8,6 +8,8 @@ export type ProjectMember = {
 export type IProject = {
   name: string;
   description?: string;
+  organizationId?: mongoose.Types.ObjectId;
+  groupId?: mongoose.Types.ObjectId;
   createdBy: mongoose.Types.ObjectId;
   members: ProjectMember[];
   archived?: boolean;
@@ -27,6 +29,8 @@ const ProjectSchema = new Schema<IProject>(
   {
     name: { type: String, required: true, trim: true },
     description: { type: String, required: false, trim: true, maxlength: 1000 },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: false, index: true },
+    groupId: { type: Schema.Types.ObjectId, ref: 'Group', required: false, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     members: { type: [ProjectMemberSchema], default: [] },
     archived: { type: Boolean, required: true, default: false },
@@ -36,4 +40,3 @@ const ProjectSchema = new Schema<IProject>(
 
 export const Project =
   (mongoose.models.Project as Model<IProject> | undefined) ?? mongoose.model<IProject>('Project', ProjectSchema);
-

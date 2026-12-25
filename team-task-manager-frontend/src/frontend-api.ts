@@ -1,4 +1,6 @@
-export const API_BASE = import.meta.env.VITE_API_BASE ?? 'https://team-task-manager-526z.onrender.com';
+export const API_BASE =
+  import.meta.env.VITE_API_BASE ??
+  (import.meta.env.DEV ? 'http://localhost:5000' : 'https://team-task-manager-526z.onrender.com');
 export const TOKEN_KEY = 'ttm_token';
 export const USER_KEY = 'ttm_user';
 

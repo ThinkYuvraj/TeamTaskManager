@@ -33,9 +33,33 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   }
 }
 
+export function isAdminOrSuperAdmin(role?: UserRole) {
+  return role === 'super_admin' || role === 'admin';
+}
+
+export function requireSuperAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.authUser) return res.status(401).json({ message: 'Not authenticated' });
+  if (req.authUser.role !== 'super_admin') {
+    return res.status(403).json({ message: 'Super Admin access required' });
+  }
+  return next();
+}
+
 export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!req.authUser) return res.status(401).json({ message: 'Not authenticated' });
-  if (req.authUser.role !== 'admin') return res.status(403).json({ message: 'Admin access required' });
+  if (!isAdminOrSuperAdmin(req.authUser.role)) {
+    return res.status(403).json({ message: 'Admin access required' });
+  }
   return next();
+}
+
+export function requireRole(...roles: UserRole[]) {
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    if (!req.authUser) return res.status(401).json({ message: 'Not authenticated' });
+    if (!roles.includes(req.authUser.role)) {
+      return res.status(403).json({ message: `Access restricted to: ${roles.join(', ')}` });
+    }
+    return next();
+  };
 }
 

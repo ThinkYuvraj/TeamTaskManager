@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import AccessPill from './AccessPill';
 
-type Role = 'admin' | 'member';
+type Role = 'super_admin' | 'admin' | 'employee';
 
 type Props = {
   mode: 'signup' | 'login';
@@ -9,40 +9,43 @@ type Props = {
 };
 
 export default function AuthRoleSidePane({ mode, role }: Props) {
-  const isAdmin = role === 'admin';
+  const roleDesc =
+    role === 'super_admin'
+      ? 'Full workspace access'
+      : role === 'admin'
+      ? 'Manage employees & projects'
+      : 'Focused task view';
 
   const title = useMemo(() => {
-    if (mode === 'signup') return 'How roles are assigned';
-    return 'How roles affect your access';
+    if (mode === 'signup') return 'Role hierarchy';
+    return 'How access works';
   }, [mode]);
 
   const bullets = useMemo(() => {
     if (mode === 'signup') {
       return [
-        { k: 'User model', v: 'Your signup creates a User record.' },
-        { k: 'Admin rule', v: 'The first user becomes Admin.' },
-        { k: 'Member rule', v: 'All other users become Members.' },
+        { k: 'Super Admin', v: 'First account becomes Super Admin and manages Admins.' },
+        { k: 'Admin', v: 'Promoted by Super Admin; manages Employees and projects.' },
+        { k: 'Employees', v: 'View assigned tasks, update status, and collaborate.' },
       ];
     }
 
     return [
-      { k: 'JWT token', v: 'Login returns a token with your role.' },
-      { k: 'Dashboard gating', v: 'Admin sees admin-only actions.' },
-      { k: 'Member view', v: 'Members see the project/task overview.' },
+      { k: 'Super Admin', v: 'Manage Admins, workspace roles, and all projects.' },
+      { k: 'Admin', v: 'Manage Employees, projects, and task assignments.' },
+      { k: 'Employees', v: 'Focus on assigned tasks and update progress.' },
     ];
   }, [mode]);
 
   return (
-    <aside className={`ttm-sidepane ttm-sidepane-${isAdmin ? 'admin' : 'member'}`}>
+    <aside className={`ttm-sidepane ttm-sidepane-${role}`}>
       <div className="ttm-sidepane-title">
         {title}
       </div>
 
       <div className="ttm-sidepane-pillrow">
         <AccessPill role={role} />
-        <div className="ttm-muted">
-          {isAdmin ? 'Admin features enabled' : 'Member features enabled'}
-        </div>
+        <div className="ttm-muted">{roleDesc}</div>
       </div>
 
       <div className="ttm-sidepane-list">
@@ -55,9 +58,8 @@ export default function AuthRoleSidePane({ mode, role }: Props) {
       </div>
 
       <div className="ttm-sidepane-foot">
-        After login, your token unlocks the dashboard routes for your role.
+        After login, you are taken straight to the workspace for your role.
       </div>
     </aside>
   );
 }
-
