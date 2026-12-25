@@ -6,11 +6,13 @@ import { apiFetch, getErrorMessage } from '../frontend-api';
 import { queryKeys } from '../lib/queryKeys';
 import Sidebar from '../components/Sidebar';
 import SettingsModal from '../components/SettingsModal';
+import NotificationsModal from '../components/NotificationsModal';
 import OrganizationsView from '../components/OrganizationsView';
 import GroupsView from '../components/GroupsView';
 import TicketsView from '../components/TicketsView';
 import TaskDrawer from '../components/TaskDrawer';
 import type {
+  AppNotification,
   DashboardPayload,
   DashboardView,
   Group,
@@ -137,6 +139,7 @@ export default function Dashboard({
 
   // Modals
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
   const [newTaskModalOpen, setNewTaskModalOpen] = useState(false);
   const [createOrgOpen, setCreateOrgOpen] = useState(false);
@@ -174,6 +177,31 @@ export default function Dashboard({
     queryKey: queryKeys.organizations(user?.id),
     queryFn: () => apiFetch<{ organizations: Organization[] }>('/api/organizations'),
     enabled: Boolean(token),
+  });
+
+  const notificationsQuery = useQuery({
+    queryKey: queryKeys.notifications(user?.id),
+    queryFn: () =>
+      apiFetch<{ notifications: AppNotification[]; unreadCount: number }>('/api/notifications'),
+    enabled: Boolean(token),
+    refetchInterval: 30_000,
+  });
+
+  const markNotifReadMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<{ notification: AppNotification }>(`/api/notifications/${id}/read`, {
+        method: 'PATCH',
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications(user?.id) });
+    },
+  });
+
+  const markAllNotifReadMutation = useMutation({
+    mutationFn: () => apiFetch<{ ok: boolean }>('/api/notifications/read-all', { method: 'PATCH' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.notifications(user?.id) });
+    },
   });
 
   const groupsQuery = useQuery({
@@ -351,7 +379,8 @@ export default function Dashboard({
         matchesSearch &&
         matchesStatus &&
         (priorityFilter === 'all' || task.priority === priorityFilter) &&
-        (assigneeFilter === 'all' || task.assigneeId === assigneeFilter) &&
+        (assigneeFilter === 'all' ||
+          (assigneeFilter === 'unassigned' ? !task.assigneeId : task.assigneeId === assigneeFilter)) &&
         (!mineOnly || task.assigneeId === user?.id)
       );
     })
@@ -620,6 +649,8 @@ export default function Dashboard({
               .length,
           }}
           theme={theme}
+          unreadNotifications={notificationsQuery.data?.unreadCount ?? 0}
+          onOpenNotifications={() => setNotificationsOpen(true)}
           onOpenSettings={() => setSettingsOpen(true)}
           onLogout={logout}
         />
@@ -784,6 +815,21 @@ export default function Dashboard({
                   onChange={(e) => setTaskSearch(e.target.value)}
                   placeholder="Search board"
                 />
+                {isGlobalAdmin ? (
+                  <select
+                    aria-label="Filter by assignee"
+                    value={assigneeFilter}
+                    onChange={(e) => setAssigneeFilter(e.target.value)}
+                  >
+                    <option value="all">All assignees</option>
+                    <option value="unassigned">Unassigned</option>
+                    {users.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <button
                   className="gh-btn"
                   type="button"
@@ -807,14 +853,18 @@ export default function Dashboard({
                       className={`kb-col kb-col-${status}`}
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => {
-                        if (dragId)
-                          runAction(async () => {
-                            await apiFetch(`/api/tasks/${dragId}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ status }),
-                            });
-                            return `Moved to ${title}`;
+                        const droppedId = dragId;
+                        setDragId('');
+                        if (!droppedId) return;
+                        const draggedTask = tasks.find((t) => t.id === droppedId);
+                        if (draggedTask && draggedTask.status === status) return;
+                        runAction(async () => {
+                          await apiFetch(`/api/tasks/${droppedId}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status }),
                           });
+                          return `Moved to ${title}`;
+                        });
                       }}
                     >
                       <div className="kb-col-head">
@@ -832,16 +882,30 @@ export default function Dashboard({
                           const subDone = (task.subtasks ?? []).filter((s) => s.completed).length;
                           const subPct = subTotal ? Math.round((subDone / subTotal) * 100) : 0;
                           const overdue = isOverdue(task);
+                          const taskManageable = canManageTask(task);
+                          const taskProject = projects.find((p) => p.id === task.projectId);
+                          const assigneeOptions =
+                            taskProject && taskProject.members.length > 0
+                              ? taskProject.members.map((m) => ({ id: m.userId, name: m.name }))
+                              : users.map((u) => ({ id: u.id, name: u.name }));
                           return (
-                            <button
+                            <div
                               key={task.id}
-                              type="button"
+                              role="button"
+                              tabIndex={0}
                               className={`kb-card kb-card-${task.priority} ${
                                 overdue ? 'kb-card-overdue' : ''
                               }`}
                               draggable
                               onDragStart={() => setDragId(task.id)}
+                              onDragEnd={() => setDragId('')}
                               onClick={() => openTaskDrawer(task)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  openTaskDrawer(task);
+                                }
+                              }}
                             >
                               <div className="kb-card-top">
                                 <strong>{task.title}</strong>
@@ -849,6 +913,9 @@ export default function Dashboard({
                                   {label(task.priority)}
                                 </span>
                               </div>
+                              {!activeProjectId && task.projectName ? (
+                                <div className="kb-card-project">{task.projectName}</div>
+                              ) : null}
                               {task.description ? <p>{task.description}</p> : null}
                               {(task.tags ?? []).length > 0 ? (
                                 <div className="kb-card-tags">
@@ -885,13 +952,76 @@ export default function Dashboard({
                                   </span>
                                 ) : null}
                                 <span
-                                  className="kb-avatar"
+                                  className="kb-assignee-pill"
                                   title={task.assigneeName ?? 'Unassigned'}
                                 >
-                                  {initials(task.assigneeName)}
+                                  <span className="kb-avatar">{initials(task.assigneeName)}</span>
+                                  <span className="kb-assignee-name">
+                                    {task.assigneeName ?? 'Unassigned'}
+                                  </span>
                                 </span>
                               </div>
-                            </button>
+                              {taskManageable ? (
+                                <div
+                                  className="kb-card-manage"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onKeyDown={(e) => e.stopPropagation()}
+                                >
+                                  <select
+                                    aria-label={`Status for ${task.title}`}
+                                    className="kb-inline-select"
+                                    value={task.status}
+                                    onChange={(e) => {
+                                      const nextStatus = e.target.value as TaskStatus;
+                                      const nextLabel =
+                                        nextStatus === 'pending'
+                                          ? 'To Do'
+                                          : nextStatus === 'in_progress'
+                                          ? 'In Progress'
+                                          : 'Done';
+                                      runAction(async () => {
+                                        await apiFetch(`/api/tasks/${task.id}`, {
+                                          method: 'PATCH',
+                                          body: JSON.stringify({ status: nextStatus }),
+                                        });
+                                        return `Moved to ${nextLabel}`;
+                                      });
+                                    }}
+                                  >
+                                    <option value="pending">To Do</option>
+                                    <option value="in_progress">In Progress</option>
+                                    <option value="completed">Done</option>
+                                  </select>
+                                  <select
+                                    aria-label={`Assignee for ${task.title}`}
+                                    className="kb-inline-select"
+                                    value={task.assigneeId ?? ''}
+                                    onChange={(e) => {
+                                      const nextAssigneeId = e.target.value || null;
+                                      const nextAssigneeName =
+                                        assigneeOptions.find((a) => a.id === nextAssigneeId)?.name ??
+                                        'Unassigned';
+                                      runAction(async () => {
+                                        await apiFetch(`/api/tasks/${task.id}`, {
+                                          method: 'PATCH',
+                                          body: JSON.stringify({ assigneeId: nextAssigneeId }),
+                                        });
+                                        return nextAssigneeId
+                                          ? `Assigned to ${nextAssigneeName}`
+                                          : 'Task unassigned';
+                                      });
+                                    }}
+                                  >
+                                    <option value="">Unassigned</option>
+                                    {assigneeOptions.map((member) => (
+                                      <option key={member.id} value={member.id}>
+                                        {member.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              ) : null}
+                            </div>
                           );
                         })
                       )}
@@ -2392,6 +2522,21 @@ export default function Dashboard({
         }}
         user={user}
         activeRole={activeRouteRole}
+      />
+
+      {/* Notifications Modal (.ttm-modal.glass) */}
+      <NotificationsModal
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+        notifications={notificationsQuery.data?.notifications ?? []}
+        unreadCount={notificationsQuery.data?.unreadCount ?? 0}
+        busy={markNotifReadMutation.isPending || markAllNotifReadMutation.isPending}
+        onMarkRead={(id) => markNotifReadMutation.mutate(id)}
+        onMarkAllRead={() => markAllNotifReadMutation.mutate()}
+        onOpenTask={(taskId) => {
+          const found = tasks.find((t) => t.id === taskId);
+          if (found) openTaskDrawer(found);
+        }}
       />
 
       {/* Task Details Drawer (.kb-drawer.glass) */}

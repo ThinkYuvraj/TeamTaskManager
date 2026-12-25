@@ -63,6 +63,13 @@ async function serializeGroups(groups: any[]) {
       organizationId: orgId,
       organizationName: orgNameById.get(orgId) ?? null,
       leadId: group.leadId ? group.leadId.toString() : null,
+      proofRequirement: group.proofRequirement
+        ? {
+            enabled: Boolean(group.proofRequirement.enabled),
+            label: group.proofRequirement.label || 'Evidence link or note',
+            type: group.proofRequirement.type || 'any',
+          }
+        : { enabled: false, label: 'Evidence link or note', type: 'any' },
       employeesCount: groupEmployees.length,
       employees: groupEmployees,
       createdBy: group.createdBy?.toString(),
@@ -115,10 +122,17 @@ router.get('/', requireAuth, async (req: AuthedRequest, res) => {
   return res.json({ groups: ownGroup ? await serializeGroups([ownGroup]) : [] });
 });
 
+const proofRequirementSchema = z.object({
+  enabled: z.boolean(),
+  label: z.string().trim().min(2).max(120).default('Evidence link or note'),
+  type: z.enum(['url', 'note', 'any']).default('any'),
+});
+
 const createGroupSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(1000).optional().nullable(),
   organizationId: z.string().min(1).optional(),
+  proofRequirement: proofRequirementSchema.optional(),
 });
 
 router.post('/', requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
@@ -163,6 +177,7 @@ router.post('/', requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
     organizationId: resolvedOrgId,
     name: parsed.data.name,
     description: parsed.data.description ?? undefined,
+    ...(parsed.data.proofRequirement ? { proofRequirement: parsed.data.proofRequirement } : {}),
     createdBy: new mongoose.Types.ObjectId(req.authUser!.userId),
   });
 
@@ -173,6 +188,7 @@ const updateGroupSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   description: z.string().trim().max(1000).optional().nullable(),
   leadId: z.string().min(1).optional().nullable(),
+  proofRequirement: proofRequirementSchema.optional(),
 });
 
 router.patch('/:groupId', requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
@@ -206,6 +222,10 @@ router.patch('/:groupId', requireAuth, requireAdmin, async (req: AuthedRequest, 
 
   if (parsed.data.description !== undefined) {
     group.description = parsed.data.description ?? undefined;
+  }
+
+  if (parsed.data.proofRequirement !== undefined) {
+    group.proofRequirement = parsed.data.proofRequirement;
   }
 
   if (parsed.data.leadId === null) {

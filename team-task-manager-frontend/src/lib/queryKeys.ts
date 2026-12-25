@@ -6,4 +6,5 @@ export const queryKeys = {
   organizations: (userId?: string) => ['ttm', 'organizations', userId ?? 'anon'] as const,
   groups: (userId?: string, orgId?: string) => ['ttm', 'groups', userId ?? 'anon', orgId ?? 'all'] as const,
   tickets: (userId?: string) => ['ttm', 'tickets', userId ?? 'anon'] as const,
+  notifications: (userId?: string) => ['ttm', 'notifications', userId ?? 'anon'] as const,
 };

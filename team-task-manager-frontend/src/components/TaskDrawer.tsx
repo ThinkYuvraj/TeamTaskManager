@@ -40,8 +40,29 @@ export default function TaskDrawer({
   const [newTagInput, setNewTagInput] = useState('');
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [newCommentBody, setNewCommentBody] = useState('');
+  const [proofUrl, setProofUrl] = useState('');
+  const [proofNote, setProofNote] = useState('');
 
   if (!openTask) return null;
+
+  const proofReq = openTask.proofRequirement;
+  const submittedProof = openTask.proofOfDone;
+
+  const submitProof = () => {
+    const url = proofUrl.trim();
+    const note = proofNote.trim();
+    if (!url && !note) return;
+    runAction(async () => {
+      const res = await apiFetch<{ task: Task }>(`/api/tasks/${openTask.id}/proof`, {
+        method: 'POST',
+        body: JSON.stringify({ url: url || undefined, note: note || undefined }),
+      });
+      syncOpenTask(res.task);
+      setProofUrl('');
+      setProofNote('');
+      return 'Proof of done submitted';
+    });
+  };
 
   const addTag = () => {
     const trimmed = newTagInput.trim();
@@ -343,6 +364,66 @@ export default function TaskDrawer({
 
         <div className="kb-section">
           <div className="kb-section-head">
+            <label>
+              Proof of done{proofReq?.enabled ? ` · Required (${proofReq.label})` : ''}
+            </label>
+            {submittedProof ? (
+              <span className="ttm-badge">Submitted</span>
+            ) : proofReq?.enabled ? (
+              <span className="gh-label gh-label-urgent">Required</span>
+            ) : null}
+          </div>
+          {submittedProof ? (
+            <div className="kb-proof-card">
+              <strong>{submittedProof.label}</strong>
+              {submittedProof.url ? (
+                <a href={submittedProof.url} target="_blank" rel="noreferrer">
+                  {submittedProof.url}
+                </a>
+              ) : null}
+              {submittedProof.note ? <p>{submittedProof.note}</p> : null}
+              <span className="ttm-muted">
+                Submitted by {submittedProof.submittedByName || 'Member'}
+                {submittedProof.submittedAt
+                  ? ` · ${new Date(submittedProof.submittedAt).toLocaleString()}`
+                  : ''}
+              </span>
+            </div>
+          ) : (
+            <div className="ttm-muted">
+              {proofReq?.enabled
+                ? `Submit ${proofReq.label} before marking this task Done.`
+                : 'Attach optional evidence (PR link, invoice URL, or completion note).'}
+            </div>
+          )}
+          <div className="kb-proof-form">
+            <input
+              type="url"
+              value={proofUrl}
+              placeholder={
+                proofReq?.label ? `${proofReq.label} (https://...)` : 'Evidence URL (https://...)'
+              }
+              onChange={(e) => setProofUrl(e.target.value)}
+            />
+            <input
+              type="text"
+              value={proofNote}
+              placeholder="Optional evidence note..."
+              onChange={(e) => setProofNote(e.target.value)}
+            />
+            <button
+              type="button"
+              className="gh-btn"
+              disabled={busy || (!proofUrl.trim() && !proofNote.trim())}
+              onClick={submitProof}
+            >
+              {submittedProof ? 'Update proof' : 'Submit proof'}
+            </button>
+          </div>
+        </div>
+
+        <div className="kb-section">
+          <div className="kb-section-head">
             <label>Comments ({(openTask.comments ?? []).length})</label>
           </div>
           <div className="kb-comments">
@@ -394,6 +475,27 @@ export default function TaskDrawer({
             >
               Post comment
             </button>
+          </div>
+        </div>
+
+        <div className="kb-section">
+          <div className="kb-section-head">
+            <label>Activity history ({(openTask.activity ?? []).length})</label>
+          </div>
+          <div className="kb-activity-list">
+            {(openTask.activity ?? []).length === 0 ? (
+              <div className="ttm-muted">No activity recorded yet.</div>
+            ) : (
+              (openTask.activity ?? []).map((act) => (
+                <div key={act.id} className="kb-activity-item">
+                  <span className="kb-activity-dot" aria-hidden="true" />
+                  <div>
+                    <p>{act.detail}</p>
+                    <span>{act.createdAt ? new Date(act.createdAt).toLocaleString() : ''}</span>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

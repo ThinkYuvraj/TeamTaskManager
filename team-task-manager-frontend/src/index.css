@@ -127,11 +127,11 @@
   --accent-border: rgba(129, 140, 248, 0.45);
   --accent-focus: rgba(99, 102, 241, 0.32);
 
-  --side-panel: #1E1B4B;
-  --sidebar-bg: #1E1B4B;
-  --sidebar-surface: rgba(255, 255, 255, 0.08);
-  --sidebar-surface-hover: rgba(255, 255, 255, 0.14);
-  --sidebar-border: rgba(224, 231, 255, 0.16);
+  --side-panel: #11102A;
+  --sidebar-bg: #11102A;
+  --sidebar-surface: rgba(255, 255, 255, 0.06);
+  --sidebar-surface-hover: rgba(255, 255, 255, 0.12);
+  --sidebar-border: rgba(165, 180, 252, 0.14);
   --sidebar-text: #E0E7FF;
   --sidebar-muted: #A5B4FC;
 

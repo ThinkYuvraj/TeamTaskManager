@@ -28,8 +28,15 @@ type SidebarProps = {
     tickets: number;
   };
   theme: Theme;
+  unreadNotifications?: number;
+  onOpenNotifications?: () => void;
   onOpenSettings: () => void;
   onLogout: () => void;
+};
+
+type NavGroup = {
+  label: string;
+  items: NavItem[];
 };
 
 export default function Sidebar({
@@ -41,38 +48,74 @@ export default function Sidebar({
   selectedProjectId,
   onSelectProject,
   counts,
+  unreadNotifications = 0,
+  onOpenNotifications,
   onOpenSettings,
   onLogout,
 }: SidebarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navItems: NavItem[] =
+  const navGroups: NavGroup[] =
     activeRole === 'super_admin'
       ? [
-          { view: 'status', label: 'Overview' },
-          { view: 'organizations', label: 'Organizations', count: counts.organizations },
-          { view: 'teams', label: 'Admins & Users', count: counts.teams },
-          { view: 'groups', label: 'Groups', count: counts.groups },
-          { view: 'tickets', label: 'Tickets', count: counts.tickets },
+          {
+            label: 'Management',
+            items: [
+              { view: 'status', label: 'Overview' },
+              { view: 'organizations', label: 'Organizations', count: counts.organizations },
+              { view: 'teams', label: 'Admins & Users', count: counts.teams },
+              { view: 'groups', label: 'Groups', count: counts.groups },
+            ],
+          },
+          {
+            label: 'Support',
+            items: [{ view: 'tickets', label: 'Tickets', count: counts.tickets }],
+          },
         ]
       : activeRole === 'admin'
       ? [
-          { view: 'board', label: 'Board', count: counts.board },
-          { view: 'tasks', label: 'Backlog', count: counts.tasks },
-          { view: 'status', label: 'Progress', count: counts.progress, isPercentage: true },
-          { view: 'overdue', label: 'Overdue', count: counts.overdue },
-          { view: 'groups', label: 'Groups', count: counts.groups },
-          { view: 'tickets', label: 'Tickets', count: counts.tickets },
-          { view: 'teams', label: 'Team', count: counts.teams },
+          {
+            label: 'Workspace',
+            items: [
+              { view: 'board', label: 'Board', count: counts.board },
+              { view: 'tasks', label: 'Backlog', count: counts.tasks },
+              { view: 'overdue', label: 'Overdue', count: counts.overdue },
+              { view: 'status', label: 'Progress', count: counts.progress, isPercentage: true },
+            ],
+          },
+          {
+            label: 'Organization',
+            items: [
+              { view: 'teams', label: 'Team', count: counts.teams },
+              { view: 'groups', label: 'Groups', count: counts.groups },
+            ],
+          },
+          {
+            label: 'Support',
+            items: [{ view: 'tickets', label: 'Tickets', count: counts.tickets }],
+          },
         ]
       : [
-          { view: 'tasks', label: 'Backlog', count: counts.tasks },
-          { view: 'board', label: 'Board', count: counts.board },
-          { view: 'status', label: 'Progress', count: counts.progress, isPercentage: true },
-          { view: 'overdue', label: 'Overdue', count: counts.overdue },
-          { view: 'groups', label: 'Groups', count: counts.groups },
-          { view: 'tickets', label: 'Tickets', count: counts.tickets },
-          { view: 'teams', label: 'Team', count: counts.teams },
+          {
+            label: 'Workspace',
+            items: [
+              { view: 'tasks', label: 'Backlog', count: counts.tasks },
+              { view: 'board', label: 'Board', count: counts.board },
+              { view: 'overdue', label: 'Overdue', count: counts.overdue },
+              { view: 'status', label: 'Progress', count: counts.progress, isPercentage: true },
+            ],
+          },
+          {
+            label: 'Team',
+            items: [
+              { view: 'teams', label: 'Team', count: counts.teams },
+              { view: 'groups', label: 'Groups', count: counts.groups },
+            ],
+          },
+          {
+            label: 'Support',
+            items: [{ view: 'tickets', label: 'Tickets', count: counts.tickets }],
+          },
         ];
 
   const contextSubtext = [user?.organizationName, user?.groupName].filter(Boolean).join(' · ');
@@ -135,31 +178,55 @@ export default function Sidebar({
           </section>
         ) : null}
 
-        <nav className="gh-side-section" aria-label="Dashboard navigation">
-          <div className="gh-side-label">
-            {activeRole === 'super_admin' ? 'Management' : 'Workspace'}
-          </div>
-          <div className="gh-side-nav-list">
-            {navItems.map(({ view, label, count, isPercentage }) => (
-              <button
-                key={view}
-                type="button"
-                className={`gh-side-nav-item ${activeView === view ? 'is-active' : ''} ${
-                  view === 'overdue' && (count ?? 0) > 0 ? 'is-danger' : ''
-                }`}
-                onClick={() => {
-                  onSelectView(view);
-                  setMobileOpen(false);
-                }}
-              >
-                <span>{label}</span>
-                {count !== undefined ? <b>{isPercentage ? `${count}%` : count}</b> : null}
-              </button>
-            ))}
-          </div>
+        <nav className="gh-side-nav-groups" aria-label="Dashboard navigation">
+          {navGroups.map((group) => (
+            <div key={group.label} className="gh-side-section">
+              <div className="gh-side-label">{group.label}</div>
+              <div className="gh-side-nav-list">
+                {group.items.map(({ view, label, count, isPercentage }) => (
+                  <button
+                    key={view}
+                    type="button"
+                    className={`gh-side-nav-item ${activeView === view ? 'is-active' : ''} ${
+                      view === 'overdue' && (count ?? 0) > 0 ? 'is-danger' : ''
+                    }`}
+                    onClick={() => {
+                      onSelectView(view);
+                      setMobileOpen(false);
+                    }}
+                  >
+                    <span>{label}</span>
+                    {count !== undefined ? <b>{isPercentage ? `${count}%` : count}</b> : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </nav>
 
         <div className="ttm-sidebar-footer">
+          {onOpenNotifications ? (
+            <button
+              type="button"
+              className="ttm-sidebar-settings-btn"
+              onClick={() => {
+                onOpenNotifications();
+                setMobileOpen(false);
+              }}
+            >
+              <span className="ttm-sidebar-settings-label">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                </svg>
+                Notifications
+              </span>
+              {unreadNotifications > 0 ? (
+                <b className="ttm-sidebar-notif-badge">{unreadNotifications}</b>
+              ) : null}
+            </button>
+          ) : null}
+
           <button
             type="button"
             className="ttm-sidebar-settings-btn"

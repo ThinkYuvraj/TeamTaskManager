@@ -365,6 +365,8 @@ type AuthShellProps = {
 
 export default function AuthShell({ mode, portal = 'employee', title, subtitle, children }: AuthShellProps) {
   const showcase = portalShowcases[portal];
+  const sidePanelRef = useRef<HTMLElement | null>(null);
+  const rafRef = useRef<number | null>(null);
   const [selection, setSelection] = useState<{ portal: Role; index: number; manual: boolean }>({
     portal,
     index: 0,
@@ -393,12 +395,72 @@ export default function AuthShell({ mode, portal = 'employee', title, subtitle, 
     return () => window.clearInterval(timer);
   }, [portal, userSelected, showcase.capabilities.length]);
 
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const el = sidePanelRef.current;
+    if (!el) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+    }
+    rafRef.current = window.requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const nx = x / rect.width - 0.5;
+      const ny = y / rect.height - 0.5;
+      el.style.setProperty('--mx', `${x.toFixed(1)}px`);
+      el.style.setProperty('--my', `${y.toFixed(1)}px`);
+      el.style.setProperty('--tilt-x', `${(-ny * 5).toFixed(2)}deg`);
+      el.style.setProperty('--tilt-y', `${(nx * 6).toFixed(2)}deg`);
+      el.style.setProperty('--orb-x', `${(nx * 28).toFixed(1)}px`);
+      el.style.setProperty('--orb-y', `${(ny * 22).toFixed(1)}px`);
+    });
+  };
+
+  const handlePointerEnter = () => {
+    sidePanelRef.current?.classList.add('is-pointer-active');
+  };
+
+  const handlePointerLeave = () => {
+    const el = sidePanelRef.current;
+    if (!el) return;
+    el.classList.remove('is-pointer-active');
+    el.style.setProperty('--tilt-x', '0deg');
+    el.style.setProperty('--tilt-y', '0deg');
+    el.style.setProperty('--orb-x', '0px');
+    el.style.setProperty('--orb-y', '0px');
+  };
+
   const activeCapability = showcase.capabilities[activeIndex] ?? showcase.capabilities[0];
   const cardBadge = mode === 'signup' ? 'CREATE ACCOUNT' : 'WELCOME BACK';
 
   return (
     <div className="auth-split">
-      <aside className="auth-side-panel" aria-label="Team Task Manager overview">
+      <aside
+        ref={sidePanelRef}
+        className="auth-side-panel"
+        aria-label="Team Task Manager overview"
+        onPointerMove={handlePointerMove}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+      >
+        <div className="auth-side-grid" aria-hidden="true" />
+        <div className="auth-side-spotlight" aria-hidden="true" />
+        <div className="auth-side-orb" aria-hidden="true" />
+
         <div className="auth-side-top">
           <div className="auth-brand">
             <span className="auth-logo-mark" aria-hidden="true">
@@ -428,14 +490,18 @@ export default function AuthShell({ mode, portal = 'employee', title, subtitle, 
         </div>
 
         <div className="auth-showcase">
-          <div className="auth-preview-card" aria-live="polite">
+          <div className="auth-preview-card" aria-live="polite" key={activeCapability.id}>
             <div className="auth-preview-head">
               <span className="auth-preview-title">{activeCapability.cardTitle}</span>
               <span className="auth-preview-chip">{activeCapability.statusLabel}</span>
             </div>
             <div className="auth-preview-rows">
-              {activeCapability.rows.map((row) => (
-                <div key={row.title} className="auth-preview-row">
+              {activeCapability.rows.map((row, idx) => (
+                <div
+                  key={row.title}
+                  className="auth-preview-row"
+                  style={{ animationDelay: `${idx * 65}ms` }}
+                >
                   <div>
                     <strong>{row.title}</strong>
                     <span>{row.detail}</span>

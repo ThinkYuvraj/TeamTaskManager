@@ -39,10 +39,19 @@ export default function GroupsView({
     name: '',
     description: '',
     organizationId: '',
+    proofEnabled: false,
+    proofLabel: 'PR link',
+    proofType: 'any' as 'url' | 'note' | 'any',
   });
 
   const [editingGroup, setEditingGroup] = useState<Group | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', description: '' });
+  const [editForm, setEditForm] = useState({
+    name: '',
+    description: '',
+    proofEnabled: false,
+    proofLabel: 'PR link',
+    proofType: 'any' as 'url' | 'note' | 'any',
+  });
 
   const [deletingGroup, setDeletingGroup] = useState<Group | null>(null);
 
@@ -77,12 +86,24 @@ export default function GroupsView({
           name: createForm.name.trim(),
           description: createForm.description.trim() || undefined,
           ...(resolvedOrgId ? { organizationId: resolvedOrgId } : {}),
+          proofRequirement: {
+            enabled: createForm.proofEnabled,
+            label: createForm.proofLabel.trim() || 'Evidence link or note',
+            type: createForm.proofType,
+          },
         }),
       });
     },
     onSuccess: async (res) => {
       await invalidateAll();
-      setCreateForm({ name: '', description: '', organizationId: '' });
+      setCreateForm({
+        name: '',
+        description: '',
+        organizationId: '',
+        proofEnabled: false,
+        proofLabel: 'PR link',
+        proofType: 'any',
+      });
       onCloseCreate();
       onSuccess(`Department group created: ${res.group.name}`);
     },
@@ -97,6 +118,11 @@ export default function GroupsView({
         body: JSON.stringify({
           name: editForm.name.trim(),
           description: editForm.description.trim() || null,
+          proofRequirement: {
+            enabled: editForm.proofEnabled,
+            label: editForm.proofLabel.trim() || 'Evidence link or note',
+            type: editForm.proofType,
+          },
         }),
       });
     },
@@ -291,6 +317,9 @@ export default function GroupsView({
                 {group.organizationName ? (
                   <span className="ttm-badge">{group.organizationName}</span>
                 ) : null}
+                {group.proofRequirement?.enabled ? (
+                  <span className="ttm-badge">Proof: {group.proofRequirement.label}</span>
+                ) : null}
               </div>
 
               <div className="gh-member-list">
@@ -354,7 +383,13 @@ export default function GroupsView({
                   disabled={busy}
                   onClick={() => {
                     setEditingGroup(group);
-                    setEditForm({ name: group.name, description: group.description ?? '' });
+                    setEditForm({
+                      name: group.name,
+                      description: group.description ?? '',
+                      proofEnabled: Boolean(group.proofRequirement?.enabled),
+                      proofLabel: group.proofRequirement?.label || 'PR link',
+                      proofType: group.proofRequirement?.type || 'any',
+                    });
                   }}
                 >
                   Edit
@@ -439,6 +474,49 @@ export default function GroupsView({
                 placeholder="Department responsibilities"
               />
 
+              <label className="kb-check" style={{ marginTop: '4px' }}>
+                <input
+                  type="checkbox"
+                  checked={createForm.proofEnabled}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({ ...f, proofEnabled: e.target.checked }))
+                  }
+                />
+                <span>Require Proof of done before completing tasks</span>
+              </label>
+              {createForm.proofEnabled ? (
+                <div className="kb-drawer-grid">
+                  <div>
+                    <label htmlFor="group-create-proof-label">Required evidence</label>
+                    <input
+                      id="group-create-proof-label"
+                      value={createForm.proofLabel}
+                      onChange={(e) =>
+                        setCreateForm((f) => ({ ...f, proofLabel: e.target.value }))
+                      }
+                      placeholder="e.g. PR link, Invoice URL"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="group-create-proof-type">Evidence format</label>
+                    <select
+                      id="group-create-proof-type"
+                      value={createForm.proofType}
+                      onChange={(e) =>
+                        setCreateForm((f) => ({
+                          ...f,
+                          proofType: e.target.value as 'url' | 'note' | 'any',
+                        }))
+                      }
+                    >
+                      <option value="any">Link or note</option>
+                      <option value="url">Link URL required</option>
+                      <option value="note">Written note required</option>
+                    </select>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="ttm-modal-actions">
                 <button type="button" className="gh-btn" onClick={onCloseCreate}>
                   Cancel
@@ -501,6 +579,49 @@ export default function GroupsView({
                 value={editForm.description}
                 onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
               />
+
+              <label className="kb-check" style={{ marginTop: '4px' }}>
+                <input
+                  type="checkbox"
+                  checked={editForm.proofEnabled}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, proofEnabled: e.target.checked }))
+                  }
+                />
+                <span>Require Proof of done before completing tasks</span>
+              </label>
+              {editForm.proofEnabled ? (
+                <div className="kb-drawer-grid">
+                  <div>
+                    <label htmlFor="group-edit-proof-label">Required evidence</label>
+                    <input
+                      id="group-edit-proof-label"
+                      value={editForm.proofLabel}
+                      onChange={(e) =>
+                        setEditForm((f) => ({ ...f, proofLabel: e.target.value }))
+                      }
+                      placeholder="e.g. PR link, Invoice URL"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="group-edit-proof-type">Evidence format</label>
+                    <select
+                      id="group-edit-proof-type"
+                      value={editForm.proofType}
+                      onChange={(e) =>
+                        setEditForm((f) => ({
+                          ...f,
+                          proofType: e.target.value as 'url' | 'note' | 'any',
+                        }))
+                      }
+                    >
+                      <option value="any">Link or note</option>
+                      <option value="url">Link URL required</option>
+                      <option value="note">Written note required</option>
+                    </select>
+                  </div>
+                </div>
+              ) : null}
               <div className="ttm-modal-actions">
                 <button type="button" className="gh-btn" onClick={() => setEditingGroup(null)}>
                   Cancel

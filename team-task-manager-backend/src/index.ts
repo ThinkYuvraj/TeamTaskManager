@@ -10,6 +10,7 @@ import taskRoutes from './routes/tasks.js';
 import organizationRoutes from './routes/organizations.js';
 import groupRoutes from './routes/groups.js';
 import ticketRoutes from './routes/tickets.js';
+import notificationRoutes from './routes/notifications.js';
 
 
 dotenv.config();
@@ -64,6 +65,7 @@ app.get('/', (_req, res) => {
       organizations: '/api/organizations',
       groups: '/api/groups',
       tickets: '/api/tickets',
+      notifications: '/api/notifications',
     },
   });
 });
@@ -84,6 +86,7 @@ app.use('/api/tasks', taskRoutes);
 app.use('/api/organizations', organizationRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/tickets', ticketRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   // eslint-disable-next-line no-console

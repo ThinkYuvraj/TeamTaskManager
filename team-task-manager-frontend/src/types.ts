@@ -67,6 +67,43 @@ export type TaskComment = {
   createdAt?: string;
 };
 
+export type TaskActivity = {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  detail: string;
+  createdAt?: string;
+};
+
+export type ProofRequirementType = 'url' | 'note' | 'any';
+
+export type GroupProofRequirement = {
+  enabled: boolean;
+  label: string;
+  type: ProofRequirementType;
+};
+
+export type TaskProofOfDone = {
+  label: string;
+  url?: string;
+  note?: string;
+  submittedBy?: string;
+  submittedByName?: string;
+  submittedAt?: string;
+};
+
+export type AppNotification = {
+  id: string;
+  type: 'assignment' | 'comment' | 'status' | 'proof';
+  title: string;
+  body: string;
+  taskId?: string;
+  projectId?: string;
+  read: boolean;
+  createdAt?: string;
+};
+
 export type Task = {
   id: string;
   projectId: string;
@@ -78,6 +115,9 @@ export type Task = {
   tags?: string[];
   subtasks?: TaskSubtask[];
   comments?: TaskComment[];
+  activity?: TaskActivity[];
+  proofOfDone?: TaskProofOfDone;
+  proofRequirement?: GroupProofRequirement;
   dueDate?: string;
   assigneeId?: string;
   assigneeName?: string;
@@ -140,6 +180,7 @@ export type Group = {
   organizationId: string;
   organizationName?: string | null;
   leadId?: string | null;
+  proofRequirement?: GroupProofRequirement;
   employeesCount: number;
   employees: GroupEmployee[];
   createdBy?: string;
