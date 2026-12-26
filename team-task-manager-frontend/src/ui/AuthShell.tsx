@@ -423,10 +423,10 @@ export default function AuthShell({ mode, portal = 'employee', title, subtitle, 
       const ny = y / rect.height - 0.5;
       el.style.setProperty('--mx', `${x.toFixed(1)}px`);
       el.style.setProperty('--my', `${y.toFixed(1)}px`);
-      el.style.setProperty('--tilt-x', `${(-ny * 5).toFixed(2)}deg`);
-      el.style.setProperty('--tilt-y', `${(nx * 6).toFixed(2)}deg`);
-      el.style.setProperty('--orb-x', `${(nx * 28).toFixed(1)}px`);
-      el.style.setProperty('--orb-y', `${(ny * 22).toFixed(1)}px`);
+      el.style.setProperty('--tilt-x', `${(-ny * 1.6).toFixed(2)}deg`);
+      el.style.setProperty('--tilt-y', `${(nx * 1.8).toFixed(2)}deg`);
+      el.style.setProperty('--orb-x', `${(nx * 24).toFixed(1)}px`);
+      el.style.setProperty('--orb-y', `${(ny * 18).toFixed(1)}px`);
     });
   };
 

@@ -134,6 +134,7 @@ export default function Dashboard({
   >('open');
   const [taskDraft, setTaskDraft] = useState<Task | null>(null);
   const [dragId, setDragId] = useState('');
+  const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
@@ -850,11 +851,20 @@ export default function Dashboard({
                   return (
                     <div
                       key={status}
-                      className={`kb-col kb-col-${status}`}
-                      onDragOver={(e) => e.preventDefault()}
+                      className={`kb-col kb-col-${status} ${dragOverCol === status ? 'is-drag-over' : ''}`}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverCol !== status) setDragOverCol(status);
+                      }}
+                      onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                          setDragOverCol((cur) => (cur === status ? null : cur));
+                        }
+                      }}
                       onDrop={() => {
                         const droppedId = dragId;
                         setDragId('');
+                        setDragOverCol(null);
                         if (!droppedId) return;
                         const draggedTask = tasks.find((t) => t.id === droppedId);
                         if (draggedTask && draggedTask.status === status) return;
@@ -938,6 +948,11 @@ export default function Dashboard({
                                 </div>
                               ) : null}
                               <div className="kb-meta">
+                                {task.proofOfDone ? (
+                                  <span className="kb-chip kb-chip-proof-done">✓ Proof</span>
+                                ) : task.proofRequirement?.enabled ? (
+                                  <span className="kb-chip kb-chip-proof-req">Proof req.</span>
+                                ) : null}
                                 {subTotal > 0 ? (
                                   <span className="kb-chip">
                                     ✓ {subDone}/{subTotal}
